@@ -1,0 +1,10 @@
+:root {
+  --max-layout: 1520px;
+  /* This line is required for light-dark() to work */
+  color-scheme: light dark;
+}
+
+body {
+    /* CORRECT: You must wrap the colors in light-dark() */
+    background-color: light-dark(#dbe9ff, #0a1628);
+}
