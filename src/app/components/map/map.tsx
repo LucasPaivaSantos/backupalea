@@ -1,19 +1,17 @@
-// "use client";
+"use client";
 
 import L from "leaflet";
 import { MapContainer } from "react-leaflet/MapContainer";
+import { Marker, Popup, GeoJSON } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import { OpenStreetMapLayer } from "./tileLayers/openStreetMapLayer";
-import { Place } from "@/app/types/place";
-import { Popup } from "react-leaflet/Popup";
-import { Marker } from "react-leaflet/Marker";
-import { useEffect, useState } from "react";
-import { GeoJSON } from "react-leaflet/GeoJSON";
-import { getRegionsInBounds } from "@/app/serverActions/region";
-import { Region } from "@/app/types/region";
-import { useMapEvents } from "react-leaflet/hooks";
 
-// a piece of code I found on the internet to fix the broke marker icon
+import { OpenStreetMapLayer } from "./tileLayers/openStreetMapLayer";
+import MapEventsHandler from "../mapEventsHandler";
+import { useRegionsInBounds } from "../useRegionsInBounds";
+
+import { Place } from "@/app/types/place";
+
+// fix do ícone do Leaflet
 delete (L.Icon.Default.prototype as any)._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl:
@@ -22,79 +20,23 @@ L.Icon.Default.mergeOptions({
   shadowUrl: "https://unpkg.com/leaflet@1.7.1/dist/images/marker-shadow.png",
 });
 
-const fetchRegionsAction = async (_prevState: any, bbox: any) => {
-  return await getRegionsInBounds(bbox);
-};
-
-const MapEventsHandler = ({
-  onBoundsChange,
-}: {
-  onBoundsChange: (bounds: L.LatLngBounds) => void;
-}) => {
-  const map = useMapEvents({
-    // 'moveend' dispara apenas quando o usuário solta o mapa (evita spam de requests)
-    moveend: () => {
-      onBoundsChange(map.getBounds());
-    },
-    // Opcional: carregar também ao terminar o zoom
-    zoomend: () => {
-      onBoundsChange(map.getBounds());
-    },
-  });
-
-  //dispara o evento uma vez quando o componente é montado
-  useEffect(() => {
-    onBoundsChange(map.getBounds());
-  }, []);
-
-  return null;
-};
-
 type MapProps = {
   initialCenter: Place;
 };
 
-const Map = ({ initialCenter }: MapProps) => {
-  const [regions, setRegions] = useState<Region[]>([]);
-  const [loading, setLoading] = useState(false);
+const regionStyle = {
+  color: "#3388ff",
+  weight: 2,
+  opacity: 1,
+  fillColor: "#3388ff",
+  fillOpacity: 0.2,
+};
 
-  let aborted = false;
-  // Função que chama o Server Action
-  // const handleBoundsChange = useCallback(async (bounds: L.LatLngBounds) => {
-  const handleBoundsChange = async (bounds: L.LatLngBounds) => {
-    setLoading(true);
-
-    // Extrai as coordenadas da bounding box do Leaflet
-    const bbox = {
-      minLat: bounds.getSouth(),
-      minLng: bounds.getWest(),
-      maxLat: bounds.getNorth(),
-      maxLng: bounds.getEast(),
-    };
-
-    const data = await getRegionsInBounds(bbox);
-    if (!aborted) {
-      setRegions(data);
-      setLoading(false);
-    }
-
-    return () => {
-      aborted = true;
-    };
-  };
-  // }, []);
-
-  const regionStyle = {
-    color: "#3388ff", // Cor da borda
-    weight: 2,
-    opacity: 1,
-    fillColor: "#3388ff", // Cor do preenchimento
-    fillOpacity: 0.2,
-  };
+export default function Map({ initialCenter }: MapProps) {
+  const { regions, loading, fetchRegions } = useRegionsInBounds();
 
   return (
     <div style={{ position: "relative", height: "100%", width: "100%" }}>
-      {/* Indicador visual de carregamento (opcional) */}
       {loading && (
         <div
           style={{
@@ -111,6 +53,7 @@ const Map = ({ initialCenter }: MapProps) => {
           Carregando regiões...
         </div>
       )}
+
       <MapContainer
         center={initialCenter.position}
         zoom={13}
@@ -118,8 +61,7 @@ const Map = ({ initialCenter }: MapProps) => {
       >
         <OpenStreetMapLayer />
 
-        {/* Manipulador de Eventos */}
-        <MapEventsHandler onBoundsChange={handleBoundsChange} />
+        <MapEventsHandler onBoundsChange={fetchRegions} />
 
         <Marker position={initialCenter.position}>
           <Popup>{initialCenter.name}</Popup>
@@ -135,6 +77,4 @@ const Map = ({ initialCenter }: MapProps) => {
       </MapContainer>
     </div>
   );
-};
-
-export default Map;
+}
