@@ -1,20 +1,26 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import L from "leaflet";
+import {
+  MapContainer,
+  Marker,
+  Popup,
+  GeoJSON,
+  useMapEvents,
+} from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 
-import { MapContainer } from "react-leaflet/MapContainer";
-import { Marker, Popup, GeoJSON } from "react-leaflet";
-
 import { OpenStreetMapLayer } from "./tileLayers/openStreetMapLayer";
-import MapEventsHandler from "../mapEventsHandler";
-
-import { useViewportData } from "./useViewportData";
-import { regionsFetcher } from "./regionsFetcher";
-
 import { Place } from "@/app/types/place";
+import { Region } from "@/app/types/region";
+import { getRegionsInBounds } from "@/app/serverActions/region";
+import { useViewportData } from "./hooks/useViewportData";
 
-// fix do ícone do Leaflet (bug clássico)
+/* =========================
+   Fix do ícone do Marker
+========================= */
+
 delete (L.Icon.Default.prototype as any)._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl:
@@ -23,30 +29,89 @@ L.Icon.Default.mergeOptions({
   shadowUrl: "https://unpkg.com/leaflet@1.7.1/dist/images/marker-shadow.png",
 });
 
+/* =========================
+   Adapter de fetch (polígonos)
+========================= */
+
+const fetchRegions = async (
+  bbox: {
+    minLat: number;
+    minLng: number;
+    maxLat: number;
+    maxLng: number;
+  },
+  _signal?: AbortSignal,
+): Promise<Region[]> => {
+  // Server Actions não suportam AbortSignal — ignoramos
+  return getRegionsInBounds(bbox);
+};
+
+/* =========================
+   Handler de eventos do mapa
+========================= */
+
+type MapEventsHandlerProps = {
+  onBoundsChange: (bounds: L.LatLngBounds) => void;
+  onZoomChange: (zoom: number) => void;
+};
+
+function MapEventsHandler({
+  onBoundsChange,
+  onZoomChange,
+}: MapEventsHandlerProps) {
+  const map = useMapEvents({
+    moveend: () => {
+      onBoundsChange(map.getBounds());
+    },
+    zoomend: () => {
+      onZoomChange(map.getZoom());
+      onBoundsChange(map.getBounds());
+    },
+  });
+
+  // dispara uma vez ao montar
+  useEffect(() => {
+    onZoomChange(map.getZoom());
+    onBoundsChange(map.getBounds());
+  }, []);
+
+  return null;
+}
+
+/* =========================
+   Componente principal
+========================= */
+
 type MapProps = {
   initialCenter: Place;
 };
 
-const regionStyle = {
-  color: "#3388ff",
-  weight: 2,
-  opacity: 1,
-  fillColor: "#3388ff",
-  fillOpacity: 0.2,
-};
-
 export default function Map({ initialCenter }: MapProps) {
-  // Adapter genérico + strategy de regiões
+  const [zoom, setZoom] = useState(13);
+
   const {
     data: regions,
     loading,
-    error,
-    fetchInBounds,
-  } = useViewportData(regionsFetcher);
+    onBoundsChange,
+  } = useViewportData<Region>({
+    fetcherAction: fetchRegions,
+    zoom,
+    debounceMs: 250,
+    prefetchMargin: 0.2,
+    cacheTTL: 60_000,
+    cacheSize: 50,
+  });
+
+  const regionStyle = {
+    color: "#3388ff",
+    weight: 2,
+    opacity: 1,
+    fillColor: "#3388ff",
+    fillOpacity: 0.2,
+  };
 
   return (
     <div style={{ position: "relative", height: "100%", width: "100%" }}>
-      {/* Loading */}
       {loading && (
         <div
           style={{
@@ -55,52 +120,31 @@ export default function Map({ initialCenter }: MapProps) {
             right: 10,
             zIndex: 1000,
             background: "white",
-            padding: "5px 10px",
-            borderRadius: "4px",
-            boxShadow: "0 0 5px rgba(0,0,0,0.3)",
-            fontSize: "12px",
+            padding: "6px 10px",
+            borderRadius: 4,
+            boxShadow: "0 0 6px rgba(0,0,0,0.3)",
           }}
         >
-          Carregando regiões...
-        </div>
-      )}
-
-      {/* Error */}
-      {error && (
-        <div
-          style={{
-            position: "absolute",
-            top: 10,
-            left: 10,
-            zIndex: 1000,
-            background: "#fee",
-            color: "#900",
-            padding: "5px 10px",
-            borderRadius: "4px",
-            boxShadow: "0 0 5px rgba(0,0,0,0.3)",
-            fontSize: "12px",
-          }}
-        >
-          Erro ao carregar regiões
+          Carregando regiões…
         </div>
       )}
 
       <MapContainer
         center={initialCenter.position}
-        zoom={13}
+        zoom={zoom}
         style={{ height: "100%", width: "100%" }}
       >
         <OpenStreetMapLayer />
 
-        {/* Emite bounds → adapter busca dados */}
-        <MapEventsHandler onBoundsChange={fetchInBounds} />
+        <MapEventsHandler
+          onBoundsChange={onBoundsChange}
+          onZoomChange={setZoom}
+        />
 
-        {/* Marker central */}
         <Marker position={initialCenter.position}>
           <Popup>{initialCenter.name}</Popup>
         </Marker>
 
-        {/* Polígonos */}
         {regions.map((region) => (
           <GeoJSON key={region.id} data={region.geometry} style={regionStyle}>
             <Popup>
