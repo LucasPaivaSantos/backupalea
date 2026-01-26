@@ -17,11 +17,23 @@ datasource db {
 
 model Region {
   id        String                                 @id @default(cuid())
-  name      String                                 @map("name")
-  geometry  Unsupported("geometry(Polygon, 4326)") @map("geometry")
-  createdAt DateTime                               @default(now()) @map("created_at")
-  updatedAt DateTime                               @updatedAt @map("updated_at")
+  name      String
+  geometry  Unsupported("geometry(Polygon, 4326)")
+  createdAt DateTime                               @default(now())
+  updatedAt DateTime                               @updatedAt
 
   @@index([geometry], name: "region_idx", type: Gist)
   @@map("region")
+}
+
+model Marker {
+  id       String                              @id @default(cuid())
+  name     String
+  geometry Unsupported("geometry(Point,4326)")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([geometry], name: "marker_idx", type: Gist)
+  @@map("marker")
 }

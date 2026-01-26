@@ -3,6 +3,9 @@
 import { prisma } from "@/lib/prisma";
 import { Region } from "../types/region";
 import { BBox } from "@/app/types/viewportTypes";
+import { createRegionSchema } from "@/lib/zod";
+import z from "zod";
+
 
 export async function getRegionsInBounds(bounds: BBox): Promise<Region[]> {
   const { minLat, minLng, maxLat, maxLng } = bounds;
@@ -24,5 +27,50 @@ export async function getRegionsInBounds(bounds: BBox): Promise<Region[]> {
   } catch (error) {
     console.error("Erro ao buscar regiões:", error);
     return [];
+  }
+}
+
+
+/**
+ * Cria uma região a partir de um GeoJSON Polygon
+ */
+
+export async function createRegion(formData: FormData) {
+  const rawData = Object.fromEntries(formData.entries());
+  const parsed = createRegionSchema.safeParse(rawData);
+  
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: z.treeifyError(parsed.error)
+    };
+  }
+  
+  const { name, geometry } = parsed.data; // geometry is GeoJSON.Polygon here
+
+  try {
+    const result = await prisma.$queryRaw<{ id: string }[]>`
+      INSERT INTO region (name, geometry, created_at, updated_at)
+      VALUES (
+        ${name},
+        ST_SetSRID(
+          ST_GeomFromGeoJSON(${JSON.stringify(geometry)}::jsonb),
+          4326
+        ),
+        NOW(),
+        NOW()
+      )
+      RETURNING id
+    `;
+    return {
+      ok: true,
+      id: result[0].id,
+    };
+  } catch (error) {
+    console.error("Erro ao criar região:", error);
+    return {
+      ok: false,
+      error: "Erro interno ao salvar região",
+    };
   }
 }

@@ -9,7 +9,7 @@ this component loads the map dynamically
 the map must have a center, which can be the user's location or a predefined point
 */
 
-const Map = dynamic(() => import("./map"), {
+const Map = dynamic(() => import("./mapView"), {
   ssr: false, //turn off server side rendering
   loading: () => <p>Carregando mapa...</p>, // we should show some animation here
 });
@@ -55,5 +55,5 @@ export function MapLoader({
   if (error) return <p>{error}</p>;
   if (!center) return <p>Definindo centro do mapa...</p>;
 
-  return <Map initialCenter={center} />;
+  return center ? <Map initialCenter={center} /> : <p>Definindo centro…</p>;
 }

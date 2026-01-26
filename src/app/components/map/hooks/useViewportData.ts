@@ -165,9 +165,11 @@ export function useViewportData<T>({
         setLoading(true);
 
         try {
-          const result = await fetcherAction(expandedBBox, controller.signal);
-          cacheRef.current.set(cacheKey, result);
-          setData(result);
+          if (zoom > 10){
+            const result = await fetcherAction(expandedBBox, controller.signal);
+            cacheRef.current.set(cacheKey, result);
+            setData(result);
+          }
         } catch (err: any) {
           if (err.name !== "AbortError") {
             console.error("Erro no fetch de viewport:", err);
