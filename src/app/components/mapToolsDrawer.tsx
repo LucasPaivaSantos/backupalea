@@ -3,13 +3,10 @@
 import { useState } from "react";
 import { MapPin, Shapes, Eye, Menu, X } from "lucide-react";
 import { MapMode } from "../types/mapMode";
+import { useMapMode } from "./mapModeContext";
 
-type MapToolsDrawerProps = {
-  mode: MapMode;
-  onChangeMode(mode: MapMode): void;
-};
-
-export function MapToolsDrawer({ mode, onChangeMode }: MapToolsDrawerProps) {
+export function MapToolsDrawer() {
+  const { mode, setMode } = useMapMode();
   const [open, setOpen] = useState(false);
 
   const Button = ({
@@ -23,7 +20,7 @@ export function MapToolsDrawer({ mode, onChangeMode }: MapToolsDrawerProps) {
   }) => (
     <button
       onClick={() => {
-        onChangeMode(value);
+        setMode(value);
         setOpen(false);
       }}
       style={{

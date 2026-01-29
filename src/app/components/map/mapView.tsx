@@ -2,27 +2,23 @@
 
 import { useEffect, useState } from "react";
 import L from "leaflet";
-import {
-  MapContainer,
-  Marker,
-  Popup,
-  Polyline,
-  GeoJSON,
-  useMapEvents,
-} from "react-leaflet";
+import { MapContainer, Marker, Popup, GeoJSON } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 
 import { OpenStreetMapLayer } from "./tileLayers/openStreetMapLayer";
 import { Place } from "@/app/types/place";
-import { createRegionFormData, Region } from "@/app/types/region";
+import { Region } from "@/app/types/region";
+import { Marker as MarkerType } from "@/app/types/marker";
 import { BBox } from "@/app/types/viewportTypes";
 
 import { getRegionsInBounds } from "@/app/serverActions/region";
-import { createRegion } from "@/app/serverActions/region";
+import { getMarkersInBounds } from "@/app/serverActions/marker";
 import { useViewportData } from "./hooks/useViewportData";
 import { MapToolsDrawer } from "../mapToolsDrawer";
-import { MapMode } from "@/app/types/mapMode";
 import { MapEventsHandler } from "../mapEventsHandler";
+import { useMapMode } from "../mapModeContext";
+import { CreateRegionMode } from "../createRegionMode";
+import { CreateMarkerMode } from "../createMarkerMode";
 
 /* =========================
    Fix ícone Leaflet
@@ -37,28 +33,7 @@ L.Icon.Default.mergeOptions({
 });
 
 /* =========================
-   Eventos de desenho
-========================= */
-
-function RegionDrawHandler({
-  enabled,
-  onAddPoint,
-}: {
-  enabled: boolean;
-  onAddPoint: (p: L.LatLng) => void;
-}) {
-  useMapEvents({
-    click: (e) => {
-      if (!enabled) return;
-      onAddPoint(e.latlng);
-    },
-  });
-
-  return null;
-}
-
-/* =========================
-   Fetch adapter
+   Fetch adapters
 ========================= */
 
 const fetchRegions = async (
@@ -66,6 +41,13 @@ const fetchRegions = async (
   _signal?: AbortSignal,
 ): Promise<Region[]> => {
   return getRegionsInBounds(bbox);
+};
+
+const fetchMarkers = async (
+  bbox: BBox,
+  _signal?: AbortSignal,
+): Promise<MarkerType[]> => {
+  return getMarkersInBounds(bbox);
 };
 
 /* =========================
@@ -77,87 +59,78 @@ type MapViewProps = {
 };
 
 export default function MapView({ initialCenter }: MapViewProps) {
-  const [mode, setMode] = useState<MapMode>("view");
+  const { isMoving } = useMapMode();
   const [zoom, setZoom] = useState(13);
 
-  /* ===== Fetch por viewport ===== */
+  /* ===== Fetch por viewport - Regions ===== */
+  const { data: fetchedRegions, onBoundsChange: onRegionBoundsChange } =
+    useViewportData<Region>({
+      fetcherAction: fetchRegions,
+      zoom,
+      debounceMs: 250,
+      prefetchMargin: 0.2,
+      cacheTTL: 60_000,
+      cacheSize: 100,
+    });
 
-  const {
-    data: fetchedRegions,
-    loading,
-    onBoundsChange,
-  } = useViewportData<Region>({
-    fetcherAction: fetchRegions,
-    zoom,
-    debounceMs: 250,
-    prefetchMargin: 0.2,
-    cacheTTL: 60_000,
-    cacheSize: 500,
-  });
+  const { data: fetchedMarkers, onBoundsChange: onMarkerBoundsChange } =
+    useViewportData<MarkerType>({
+      fetcherAction: fetchMarkers,
+      zoom,
+      debounceMs: 250,
+      prefetchMargin: 0.2,
+      cacheTTL: 60_000,
+      cacheSize: 100,
+    });
 
-  /* ===== Cache incremental ===== */
+  /* ===== Cache incremental - Regions & Markers ===== */
 
   const [regionsMap, setRegionsMap] = useState<Map<string, Region>>(new Map());
+  const [markersMap, setMarkersMap] = useState<Map<string, MarkerType>>(
+    new Map(),
+  );
 
   useEffect(() => {
-    if (!fetchedRegions.length) return;
-
-    setRegionsMap((prev) => {
-      const next = new Map(prev);
-      fetchedRegions.forEach((r) => next.set(r.id, r));
-      return next;
-    });
-  }, [fetchedRegions]);
-
-  /* ===== Criação de região ===== */
-
-  const [draftPoints, setDraftPoints] = useState<L.LatLng[]>([]);
-
-  const closedPreview = (points: L.LatLng[]) => {
-    if (points.length < 2) return points;
-    return [...points, points[0]];
-  };
-
-  const handleSaveRegion = async () => {
-    if (draftPoints.length < 3) return;
-
-    const geojson = {
-      type: "Polygon" as const,
-      coordinates: [closedPreview(draftPoints).map((p) => [p.lng, p.lat])],
-    };
-
-    const newRegionName = "Nova região";
-
-    try {
-      const result = await createRegion(
-        createRegionFormData({
-          name: newRegionName,
-          geometry: JSON.stringify(geojson),
-        }),
-      );
-
-      if (!result.ok || !result.id) {
-        console.error("Error saving:", result.error);
-        return;
-      }
-
-      const newRegion: Region = {
-        id: result.id,
-        name: newRegionName,
-        geometry: geojson,
-      };
-
+    if (fetchedRegions.length) {
       setRegionsMap((prev) => {
         const next = new Map(prev);
-        next.set(newRegion.id, newRegion);
+        fetchedRegions.forEach((r) => next.set(r.id, r));
         return next;
       });
-    } catch (error) {
-      console.error(error);
     }
 
-    setDraftPoints([]);
-    setMode("view");
+    if (fetchedMarkers.length) {
+      setMarkersMap((prev) => {
+        const next = new Map(prev);
+        fetchedMarkers.forEach((m) => next.set(m.id, m));
+        return next;
+      });
+    }
+  }, [fetchedRegions, fetchedMarkers]);
+
+  /* ===== Callbacks de criação ===== */
+
+  const handleRegionCreated = (newRegion: Region) => {
+    setRegionsMap((prev) => {
+      const next = new Map(prev);
+      next.set(newRegion.id, newRegion);
+      return next;
+    });
+  };
+
+  const handleMarkerCreated = (newMarker: MarkerType) => {
+    setMarkersMap((prev) => {
+      const next = new Map(prev);
+      next.set(newMarker.id, newMarker);
+      return next;
+    });
+  };
+
+  /* ===== Handler unificado de bounds ===== */
+
+  const handleBoundsChange = (bounds: L.LatLngBounds) => {
+    onRegionBoundsChange(bounds);
+    onMarkerBoundsChange(bounds);
   };
 
   /* ===== Estilo ===== */
@@ -171,56 +144,28 @@ export default function MapView({ initialCenter }: MapViewProps) {
   return (
     <div style={{ position: "relative", height: "100%", width: "100%" }}>
       {/* Menu de ferramentas */}
-      <MapToolsDrawer
-        mode={mode}
-        onChangeMode={(newMode) => setMode(newMode)}
-      />
+      <MapToolsDrawer />
 
-      {/* Ações de criação */}
-      {mode === "create-region" && draftPoints.length >= 3 && (
+      {isMoving && (
         <div
           style={{
             position: "absolute",
-            bottom: 90,
-            right: 20,
-            zIndex: 1200,
-            display: "flex",
-            gap: 8,
+            top: 16,
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: 1400,
+            background: "rgba(0,0,0,0.75)",
+            color: "white",
+            padding: "6px 14px",
+            borderRadius: 999,
+            fontSize: 13,
+            pointerEvents: "none", // 👈 mapa continua 100% interativo
+            userSelect: "none",
           }}
         >
-          <button
-            onClick={handleSaveRegion}
-            style={{
-              background: "#16a34a",
-              color: "white",
-              padding: "8px 12px",
-              borderRadius: 6,
-              border: "none",
-              cursor: "pointer",
-            }}
-          >
-            Salvar
-          </button>
-
-          <button
-            onClick={() => {
-              setDraftPoints([]);
-              setMode("view");
-            }}
-            style={{
-              background: "#ef4444",
-              color: "white",
-              padding: "8px 12px",
-              borderRadius: 6,
-              border: "none",
-              cursor: "pointer",
-            }}
-          >
-            Cancelar
-          </button>
+          Movendo mapa…
         </div>
       )}
-
       {/* Mapa */}
       <MapContainer
         center={initialCenter.position}
@@ -230,29 +175,17 @@ export default function MapView({ initialCenter }: MapViewProps) {
         <OpenStreetMapLayer />
 
         <MapEventsHandler
-          onBoundsChange={onBoundsChange}
+          onBoundsChange={handleBoundsChange}
           onZoomChange={setZoom}
         />
 
-        <RegionDrawHandler
-          enabled={mode === "create-region"}
-          onAddPoint={(p) => setDraftPoints((prev) => [...prev, p])}
-        />
+        {/* Modos de criação */}
+        <CreateRegionMode onRegionCreated={handleRegionCreated} />
+        <CreateMarkerMode onMarkerCreated={handleMarkerCreated} />
 
         <Marker position={initialCenter.position}>
           <Popup>{initialCenter.name}</Popup>
         </Marker>
-
-        {/* Preview da região */}
-
-        <Polyline
-          positions={closedPreview(draftPoints)}
-          pathOptions={{
-            color: "#22c55e",
-            dashArray: "4 4",
-            weight: 2,
-          }}
-        />
 
         {/* Regiões persistentes */}
         {[...regionsMap.values()].map((region) => (
@@ -261,6 +194,21 @@ export default function MapView({ initialCenter }: MapViewProps) {
               <strong>{region.name}</strong>
             </Popup>
           </GeoJSON>
+        ))}
+
+        {/* Marcadores persistentes */}
+        {[...markersMap.values()].map((marker) => (
+          <Marker
+            key={marker.id}
+            position={[
+              marker.geometry.coordinates[1],
+              marker.geometry.coordinates[0],
+            ]}
+          >
+            <Popup>
+              <strong>{marker.name}</strong>
+            </Popup>
+          </Marker>
         ))}
       </MapContainer>
     </div>

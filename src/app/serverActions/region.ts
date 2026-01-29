@@ -50,8 +50,9 @@ export async function createRegion(formData: FormData) {
 
   try {
     const result = await prisma.$queryRaw<{ id: string }[]>`
-      INSERT INTO region (name, geometry, created_at, updated_at)
+      INSERT INTO region (id, name, geometry, created_at, updated_at)
       VALUES (
+        gen_random_uuid()::text,
         ${name},
         ST_SetSRID(
           ST_GeomFromGeoJSON(${JSON.stringify(geometry)}::jsonb),

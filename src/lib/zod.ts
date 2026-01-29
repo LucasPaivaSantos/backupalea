@@ -24,3 +24,24 @@ export const createRegionSchema = z.object({
     }
   })
 });
+
+const geoJsonPointSchema = z.object({
+  type: z.literal("Point"),
+  coordinates: z.tuple([z.number(), z.number()]) // [lng, lat]
+});
+
+export const createMarkerSchema = z.object({
+  name: z.string().min(1).max(255),
+  geometry: z.string().transform((v, ctx) => {
+    try {
+      const parsed = JSON.parse(v);
+      return geoJsonPointSchema.parse(parsed);
+    } catch (e) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Invalid GeoJSON Point format"
+      });
+      return z.NEVER;
+    }
+  })
+});

@@ -1,27 +1,40 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
-import { MapMode } from "../types/mapMode";
+import { createContext, useContext, useState, ReactNode } from "react";
+import { MapMode } from "@/app/types/mapMode";
 
 type MapModeContextType = {
   mode: MapMode;
   setMode: (mode: MapMode) => void;
+
+  isMoving: boolean;
+  setIsMoving: (moving: boolean) => void;
 };
 
-const MapModeContext = createContext<MapModeContextType | null>(null);
+const MapModeContext = createContext<MapModeContextType | undefined>(undefined);
 
-export function MapModeProvider({ children }: { children: React.ReactNode }) {
+export function MapModeProvider({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<MapMode>("view");
+  const [isMoving, setIsMoving] = useState(false);
 
   return (
-    <MapModeContext.Provider value={{ mode, setMode }}>
+    <MapModeContext.Provider
+      value={{
+        mode,
+        setMode,
+        isMoving,
+        setIsMoving,
+      }}
+    >
       {children}
     </MapModeContext.Provider>
   );
 }
 
 export function useMapMode() {
-  const ctx = useContext(MapModeContext);
-  if (!ctx) throw new Error("useMapMode must be used inside MapModeProvider");
-  return ctx;
+  const context = useContext(MapModeContext);
+  if (!context) {
+    throw new Error("useMapMode must be used within a MapModeProvider");
+  }
+  return context;
 }

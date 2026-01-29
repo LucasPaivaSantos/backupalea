@@ -3,11 +3,7 @@
 import { useEffect } from "react";
 import L from "leaflet";
 import { useMapEvents } from "react-leaflet/hooks";
-
-// type MapEventsHandlerProps = {
-//   onBoundsChangeAction: (bounds: L.LatLngBounds) => void;
-//   onZoomChangeAction: (zoom: number) => void;
-// };
+import { useMapMode } from "./mapModeContext";
 
 export function MapEventsHandler({
   onBoundsChange,
@@ -16,8 +12,18 @@ export function MapEventsHandler({
   onBoundsChange: (b: L.LatLngBounds) => void;
   onZoomChange: (z: number) => void;
 }) {
+  const { setIsMoving } = useMapMode();
+
   const map = useMapEvents({
-    moveend: () => onBoundsChange(map.getBounds()),
+    movestart: () => {
+      setIsMoving(true);
+    },
+
+    moveend: () => {
+      setIsMoving(false);
+      onBoundsChange(map.getBounds());
+    },
+
     zoomend: () => {
       onZoomChange(map.getZoom());
       onBoundsChange(map.getBounds());
