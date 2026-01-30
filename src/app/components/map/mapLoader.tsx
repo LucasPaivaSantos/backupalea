@@ -5,11 +5,6 @@ import dynamic from "next/dynamic";
 import { Place } from "@/app/types/place";
 import { MapModeProvider } from "../mapModeContext";
 
-/*
-this component loads the map dynamically
-the map must have a center, which can be the user's location or a predefined point
-*/
-
 const MapView = dynamic(() => import("./mapView"), {
   ssr: false, //turn off server side rendering
   loading: () => <p>Carregando mapa...</p>, // we should show some animation here

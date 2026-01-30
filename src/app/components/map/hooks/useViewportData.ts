@@ -4,11 +4,6 @@ import { BBox } from "@/app/types/viewportTypes";
 import L from "leaflet";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/* =========================
-   Tipos básicos
-========================= */
-
-
 export type ViewportFetcher<T> = (
   bbox: BBox,
   signal?: AbortSignal
@@ -42,7 +37,6 @@ class LRUCache<T> {
       return null;
     }
 
-    // move para o fim (LRU)
     this.map.delete(key);
     this.map.set(key, entry);
 
@@ -67,10 +61,6 @@ class LRUCache<T> {
     }
   }
 }
-
-/* =========================
-   Utilidades espaciais
-========================= */
 
 const boundsToBBox = (bounds: L.LatLngBounds): BBox => ({
   minLat: bounds.getSouth(),
@@ -112,10 +102,6 @@ const gridKeyFromBBox = (bbox: BBox, zoom: number) => {
     zoom,
   ].join(":");
 };
-
-/* =========================
-   Hook principal
-========================= */
 
 type UseViewportDataOptions = {
   fetcherAction: ViewportFetcher<any>;

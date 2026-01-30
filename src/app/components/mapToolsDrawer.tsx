@@ -42,7 +42,6 @@ export function MapToolsDrawer() {
 
   return (
     <>
-      {/* FAB */}
       <button
         onClick={() => setOpen(true)}
         style={{
@@ -63,7 +62,6 @@ export function MapToolsDrawer() {
         <Menu />
       </button>
 
-      {/* Drawer */}
       {open && (
         <div
           style={{

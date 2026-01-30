@@ -1,8 +1,5 @@
 import { BBox } from "@/app/types/viewportTypes";
 
-/**
- * Grid dinâmico baseado no zoom
- */
 export function gridSizeFromZoom(zoom: number): number {
   if (zoom <= 8) return 1.0;
   if (zoom <= 11) return 0.2;
@@ -10,9 +7,6 @@ export function gridSizeFromZoom(zoom: number): number {
   return 0.01;
 }
 
-/**
- * Cria chave de grid estável
- */
 export function bboxToGridKey(bbox: BBox, gridSize: number): string {
   const minLat = Math.floor(bbox.minLat / gridSize) * gridSize;
   const minLng = Math.floor(bbox.minLng / gridSize) * gridSize;
@@ -22,9 +16,6 @@ export function bboxToGridKey(bbox: BBox, gridSize: number): string {
   return `${minLat}:${minLng}:${maxLat}:${maxLng}`;
 }
 
-/**
- * LRU helper
- */
 export function touchLRU<T>(
   cache: Map<string, T>,
   key: string,

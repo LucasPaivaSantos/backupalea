@@ -7,10 +7,6 @@ import { createMarkerFormData, Marker as MarkerType } from "@/app/types/marker";
 import { createMarker } from "@/app/serverActions/marker";
 import { useMapMode } from "./mapModeContext";
 
-/* =========================
-   Eventos de desenho
-========================= */
-
 function MarkerDrawHandler({
   enabled,
   onAddPoint,
@@ -37,7 +33,6 @@ function MarkerDrawHandler({
     click: (e) => {
       if (!enabled) return;
 
-      // Verifica se o clique foi em um elemento da UI (botões, etc)
       const target = e.originalEvent.target as HTMLElement;
       if (target.tagName === "BUTTON" || target.closest("button")) {
         return;
@@ -49,10 +44,6 @@ function MarkerDrawHandler({
 
   return null;
 }
-
-/* =========================
-   Componente principal
-========================= */
 
 type CreateMarkerModeProps = {
   onMarkerCreated: (marker: MarkerType) => void;
@@ -109,18 +100,15 @@ export function CreateMarkerMode({ onMarkerCreated }: CreateMarkerModeProps) {
 
   return (
     <>
-      {/* Handler de cliques no mapa */}
       <MarkerDrawHandler
         enabled={isActive}
         onAddPoint={(p) => setDraftPosition(p)}
       />
 
-      {/* Preview do marcador em criação */}
       {isActive && draftPosition && (
         <Marker position={draftPosition} opacity={0.6} />
       )}
 
-      {/* Botões de ação */}
       {isActive && draftPosition && (
         <div
           style={{

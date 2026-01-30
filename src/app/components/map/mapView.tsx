@@ -20,10 +20,6 @@ import { useMapMode } from "../mapModeContext";
 import { CreateRegionMode } from "../createRegionMode";
 import { CreateMarkerMode } from "../createMarkerMode";
 
-/* =========================
-   Fix ícone Leaflet
-========================= */
-
 delete (L.Icon.Default.prototype as any)._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl:
@@ -31,10 +27,6 @@ L.Icon.Default.mergeOptions({
   iconUrl: "https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon.png",
   shadowUrl: "https://unpkg.com/leaflet@1.7.1/dist/images/marker-shadow.png",
 });
-
-/* =========================
-   Fetch adapters
-========================= */
 
 const fetchRegions = async (
   bbox: BBox,
@@ -50,10 +42,6 @@ const fetchMarkers = async (
   return getMarkersInBounds(bbox);
 };
 
-/* =========================
-   Componente principal
-========================= */
-
 type MapViewProps = {
   initialCenter: Place;
 };
@@ -62,7 +50,6 @@ export default function MapView({ initialCenter }: MapViewProps) {
   const { isMoving } = useMapMode();
   const [zoom, setZoom] = useState(13);
 
-  /* ===== Fetch por viewport - Regions ===== */
   const { data: fetchedRegions, onBoundsChange: onRegionBoundsChange } =
     useViewportData<Region>({
       fetcherAction: fetchRegions,
@@ -82,8 +69,6 @@ export default function MapView({ initialCenter }: MapViewProps) {
       cacheTTL: 60_000,
       cacheSize: 100,
     });
-
-  /* ===== Cache incremental - Regions & Markers ===== */
 
   const [regionsMap, setRegionsMap] = useState<Map<string, Region>>(new Map());
   const [markersMap, setMarkersMap] = useState<Map<string, MarkerType>>(
@@ -108,8 +93,6 @@ export default function MapView({ initialCenter }: MapViewProps) {
     }
   }, [fetchedRegions, fetchedMarkers]);
 
-  /* ===== Callbacks de criação ===== */
-
   const handleRegionCreated = (newRegion: Region) => {
     setRegionsMap((prev) => {
       const next = new Map(prev);
@@ -126,14 +109,10 @@ export default function MapView({ initialCenter }: MapViewProps) {
     });
   };
 
-  /* ===== Handler unificado de bounds ===== */
-
   const handleBoundsChange = (bounds: L.LatLngBounds) => {
     onRegionBoundsChange(bounds);
     onMarkerBoundsChange(bounds);
   };
-
-  /* ===== Estilo ===== */
 
   const regionStyle = {
     color: "#2563eb",
@@ -143,7 +122,6 @@ export default function MapView({ initialCenter }: MapViewProps) {
 
   return (
     <div style={{ position: "relative", height: "100%", width: "100%" }}>
-      {/* Menu de ferramentas */}
       <MapToolsDrawer />
 
       {isMoving && (
@@ -159,14 +137,14 @@ export default function MapView({ initialCenter }: MapViewProps) {
             padding: "6px 14px",
             borderRadius: 999,
             fontSize: 13,
-            pointerEvents: "none", // 👈 mapa continua 100% interativo
+            pointerEvents: "none",
             userSelect: "none",
           }}
         >
           Movendo mapa…
         </div>
       )}
-      {/* Mapa */}
+
       <MapContainer
         center={initialCenter.position}
         zoom={zoom}
@@ -179,7 +157,6 @@ export default function MapView({ initialCenter }: MapViewProps) {
           onZoomChange={setZoom}
         />
 
-        {/* Modos de criação */}
         <CreateRegionMode onRegionCreated={handleRegionCreated} />
         <CreateMarkerMode onMarkerCreated={handleMarkerCreated} />
 
@@ -187,7 +164,6 @@ export default function MapView({ initialCenter }: MapViewProps) {
           <Popup>{initialCenter.name}</Popup>
         </Marker>
 
-        {/* Regiões persistentes */}
         {[...regionsMap.values()].map((region) => (
           <GeoJSON key={region.id} data={region.geometry} style={regionStyle}>
             <Popup>
@@ -196,7 +172,6 @@ export default function MapView({ initialCenter }: MapViewProps) {
           </GeoJSON>
         ))}
 
-        {/* Marcadores persistentes */}
         {[...markersMap.values()].map((marker) => (
           <Marker
             key={marker.id}

@@ -7,10 +7,6 @@ import { createRegionFormData, Region } from "@/app/types/region";
 import { createRegion } from "@/app/serverActions/region";
 import { useMapMode } from "./mapModeContext";
 
-/* =========================
-   Eventos de desenho
-========================= */
-
 function RegionDrawHandler({
   enabled,
   onAddPoint,
@@ -37,7 +33,6 @@ function RegionDrawHandler({
     click: (e) => {
       if (!enabled) return;
 
-      // Verifica se o clique foi em um elemento da UI (botões, etc)
       const target = e.originalEvent.target as HTMLElement;
       if (target.tagName === "BUTTON" || target.closest("button")) {
         return;
@@ -49,10 +44,6 @@ function RegionDrawHandler({
 
   return null;
 }
-
-/* =========================
-   Componente principal
-========================= */
 
 type CreateRegionModeProps = {
   onRegionCreated: (region: Region) => void;
@@ -114,13 +105,11 @@ export function CreateRegionMode({ onRegionCreated }: CreateRegionModeProps) {
 
   return (
     <>
-      {/* Handler de cliques no mapa */}
       <RegionDrawHandler
         enabled={isActive}
         onAddPoint={(p) => setDraftPoints((prev) => [...prev, p])}
       />
 
-      {/* Preview da região em criação */}
       {isActive && draftPoints.length > 0 && (
         <Polyline
           positions={closedPreview(draftPoints)}
@@ -132,7 +121,6 @@ export function CreateRegionMode({ onRegionCreated }: CreateRegionModeProps) {
         />
       )}
 
-      {/* Botões de ação */}
       {isActive && draftPoints.length >= 3 && (
         <div
           style={{
